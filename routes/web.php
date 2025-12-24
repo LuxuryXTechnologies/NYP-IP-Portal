@@ -37,6 +37,8 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/', [ProfileController::class, 'update'])->name('update');
         Route::delete('/', [ProfileController::class, 'destroy'])->name('destroy');
         Route::get('/export-data', [ProfileController::class, 'export'])->name('export-data');
+        Route::post('/apply-for-role', [ProfileController::class, 'applyForRole'])->name('apply-for-role');
+        Route::post('/switch-role', [ProfileController::class, 'switchRole'])->name('switch-role');
     });
 
     // Wallet routes
@@ -100,12 +102,12 @@ Route::middleware(['auth', 'role:super_admin|admin'])->group(function () {
 
 Route::get('/naps', [NapsController::class, 'dashboard'])->middleware('auth')->name('naps.index');
 
-// Location API routes
+});
+
+// Location API routes (Public - no authentication required)
 Route::prefix('api')->group(function () {
     Route::get('/states', [LocationController::class, 'getStates'])->name('api.states');
     Route::get('/lgas', [LocationController::class, 'getLGAs'])->name('api.lgas');
-});
-
 });
 
 // Debug route for cache clearing (remove after use)
