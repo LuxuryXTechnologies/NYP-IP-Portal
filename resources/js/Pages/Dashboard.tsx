@@ -1,6 +1,9 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import napsApi from '@/services/napsApi';
+import LgaProductsLinkage from './Naps/Dashboard/LgaProductsLinkage';
 
 interface User {
     id: number;
@@ -20,6 +23,71 @@ interface User {
         ngn: string;
         ngni: string;
     };
+}
+
+type CurrencyKey = 'ngn' | 'usdi' | 'ind' | 'ngni';
+
+interface CurrencyOption {
+    id: string;
+    label: string;
+    field: CurrencyKey;
+    symbol: string;
+}
+
+const currencyOptions: CurrencyOption[] = [
+    { id: 'naira', label: 'Naira', field: 'ngn', symbol: '₦' },
+    { id: 'usd', label: 'USD', field: 'usdi', symbol: '$' },
+    { id: 'industrial_usd', label: 'Industrial USD', field: 'usdi', symbol: '$' },
+    { id: 'industrial_fund', label: 'Industrial Fund', field: 'ind', symbol: '$' },
+    { id: 'industrial_ngn', label: 'Industrial NGN', field: 'ngni', symbol: '₦' },
+];
+
+function formatCurrency(value: string | undefined, symbol: string) {
+    const amount = Number(String(value ?? '').replace(/,/g, ''));
+    if (!Number.isFinite(amount)) {
+        return `${symbol}0.00`;
+    }
+    return `${symbol}${amount.toFixed(2)}`;
+}
+
+function BalancesDropdown({ user, selectedCurrency, onSelect }: { user: User; selectedCurrency: CurrencyOption; onSelect: (option: CurrencyOption) => void }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <div className="relative">
+            <button
+                type="button"
+                onClick={() => setOpen((s) => !s)}
+                className="flex items-center gap-2 rounded-md border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm font-medium text-white hover:bg-slate-900"
+            >
+                {selectedCurrency.label}
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            {open && (
+                <div className="absolute right-0 mt-2 w-64 rounded-lg bg-slate-950/90 border border-slate-800/80 p-3 shadow-lg shadow-slate-950/40 z-50">
+                    {currencyOptions.map((option) => (
+                        <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => {
+                                onSelect(option);
+                                setOpen(false);
+                            }}
+                            className={`w-full text-left py-2 px-3 rounded-lg transition ${selectedCurrency.id === option.id ? 'bg-slate-800 text-white' : 'text-slate-200 hover:bg-slate-900'}`}
+                        >
+                            <div className="flex items-center justify-between">
+                                <span>{option.label}</span>
+                                <span className="font-semibold">{formatCurrency(user.wallet[option.field], option.symbol)}</span>
+                            </div>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
 }
 
 interface DashboardContext {
@@ -46,6 +114,21 @@ interface RecentActivity {
     time: string;
     status: 'success' | 'pending' | 'info' | 'failed';
     amount?: string;
+}
+
+interface NapsStatsData {
+    totalRespondents: number;
+    surveysCompleted: number;
+    verifiedUsers: number;
+    statesReached: number;
+}
+
+interface NapsChartData {
+    employmentData: any[];
+    skillsData: any[];
+    productsData: any[];
+    fundingData: any[];
+    stateData: any[];
 }
 
 interface UpcomingEvent {
@@ -126,6 +209,37 @@ export default function Dashboard({
     quickActions
 }: DashboardProps) {
     const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+    const [selectedCurrency, setSelectedCurrency] = useState<CurrencyOption>(currencyOptions[0]);
+    const [napsStats, setNapsStats] = useState<NapsStatsData>({
+        totalRespondents: 0,
+        surveysCompleted: 0,
+        verifiedUsers: 0,
+        statesReached: 0,
+    });
+    const [napsCharts, setNapsCharts] = useState<NapsChartData>({
+        employmentData: [],
+        skillsData: [],
+        productsData: [],
+        fundingData: [],
+        stateData: [],
+    });
+    const [expandedDataModal, setExpandedDataModal] = useState<string | null>(null);
+
+    useEffect(() => {
+        const loadNapsDashboard = async () => {
+            try {
+                const response = await napsApi.getDashboardStats();
+                if (response?.success) {
+                    setNapsStats(response.stats);
+                    setNapsCharts(response.charts);
+                }
+            } catch (error) {
+                console.error('Failed to load NAPS dashboard data:', error);
+            }
+        };
+
+        loadNapsDashboard();
+    }, []);
 
     const tabs: TabItem[] = [
         {
@@ -134,18 +248,8 @@ export default function Dashboard({
             icon: 'M3 7V5C3 3.9 3.9 3 5 3H19C20.1 3 21 3.9 21 5V7M3 7L12 12L21 7M3 7V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V7'
         },
         {
-            id: 'naps',
-            name: 'NAP Survey',
-            icon: 'M9 12L11 14.5L21 4.5M3 3H21V21H3V3Z'
-        },
-        {
-            id: 'wallet',
-            name: 'Web3 Wallet',
-            icon: 'M12 1L3 5V11C3 16.55 6.84 21.74 12 23C17.16 21.74 21 16.55 21 11V5L12 1Z'
-        },
-        {
             id: 'funding',
-            name: 'Funding',
+            name: 'Startup Tokenization',
             icon: 'M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 4L13.5 7H7V9H13.5L15 12L21 9ZM7 12V22H9V18H11V22H13V12H7Z'
         },
         {
@@ -159,7 +263,56 @@ export default function Dashboard({
             icon: 'M16 4C18.2 4 20 5.8 20 8S18.2 12 16 12 12 10.2 12 8 13.8 4 16 4M16 14C18.7 14 24 15.3 24 18V20H8V18C8 15.3 13.3 14 16 14M8 6C9.1 6 10 6.9 10 8S9.1 10 8 10 6 9.1 6 8 6.9 6 8 6M8 12C10.7 12 16 13.3 16 16V18H0V16C0 13.3 5.3 12 8 12Z'
         },
 
-    ]; // <-- Add this closing bracket and semicolon to end the tabs array
+    ];
+
+    const sidebarItems = [
+        {
+            id: 'overview',
+            label: 'Overview',
+            type: 'tab',
+            target: 'overview',
+            icon: 'M3 7V5C3 3.9 3.9 3 5 3H19C20.1 3 21 3.9 21 5V7M3 7L12 12L21 7M3 7V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V7'
+        },
+        {
+            id: 'startup-tokenization',
+            label: 'Startup Tokenization',
+            type: 'route',
+            route: 'funding',
+            icon: 'M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 4L13.5 7H7V9H13.5L15 12L21 9ZM7 12V22H9V18H11V22H13V12H7Z'
+        },
+        {
+            id: 'tradefi-tokenization',
+            label: 'TradeFi Tokenization',
+            type: 'route',
+            route: 'funding',
+            icon: 'M3 3H21V21H3V3Z'
+        },
+        {
+            id: 'training',
+            label: 'Training',
+            type: 'route',
+            route: 'training.dashboard',
+            icon: 'M12 3L1 9L5 11.18V17.18L12 21L19 17.18V11.18L21 10.09V17H23V9L12 3Z'
+        },
+        {
+            id: 'community',
+            label: 'Community',
+            type: 'route',
+            route: 'community',
+            icon: 'M16 4C18.2 4 20 5.8 20 8S18.2 12 16 12 12 10.2 12 8 13.8 4 16 4M16 14C18.7 14 24 15.3 24 18V20H8V18C8 15.3 13.3 14 16 14M8 6C9.1 6 10 6.9 10 8S9.1 10 8 10 6 9.1 6 8 6.9 6 8 6M8 12C10.7 12 16 13.3 16 16V18H0V16C0 13.3 5.3 12 8 12Z'
+        },
+    ];
+
+    const handleSidebarClick = (item: { type: string; target?: string; route?: string }) => {
+        if (item.type === 'tab' && item.target) {
+            setActiveTab(item.target as ActiveTab);
+            return;
+        }
+
+        if (item.type === 'route' && item.route) {
+            router.visit(route(item.route));
+        }
+    };
 
     function formatRoleLabel(label: string) {
         const formatted = label
@@ -204,598 +357,397 @@ export default function Dashboard({
             success: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
             pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
             failed: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
-            info: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-        }[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
+            info: 'bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100',
+        }[status] || 'bg-slate-100 text-slate-900 dark:bg-slate-900 dark:text-slate-100';
     };
 
     const getActionColorClasses = (color: string) => {
-        const colorMap = {
-            emerald: 'bg-emerald-100 dark:bg-emerald-900 group-hover:bg-emerald-200 dark:group-hover:bg-emerald-800 text-emerald-600 dark:text-emerald-400',
-            blue: 'bg-blue-100 dark:bg-blue-900 group-hover:bg-blue-200 dark:group-hover:bg-blue-800 text-blue-600 dark:text-blue-400',
-            purple: 'bg-purple-100 dark:bg-purple-900 group-hover:bg-purple-200 dark:group-hover:bg-purple-800 text-purple-600 dark:text-purple-400',
-            teal: 'bg-teal-100 dark:bg-teal-900 group-hover:bg-teal-200 dark:group-hover:bg-teal-800 text-teal-600 dark:text-teal-400',
-            orange: 'bg-orange-100 dark:bg-orange-900 group-hover:bg-orange-200 dark:group-hover:bg-orange-800 text-orange-600 dark:text-orange-400',
-            green: 'bg-green-100 dark:bg-green-900 group-hover:bg-green-200 dark:group-hover:bg-green-800 text-green-600 dark:text-green-400',
-            indigo: 'bg-indigo-100 dark:bg-indigo-900 group-hover:bg-indigo-200 dark:group-hover:bg-indigo-800 text-indigo-600 dark:text-indigo-400',
-            cyan: 'bg-cyan-100 dark:bg-cyan-900 group-hover:bg-cyan-200 dark:group-hover:bg-cyan-800 text-cyan-600 dark:text-cyan-400',
-            violet: 'bg-violet-100 dark:bg-violet-900 group-hover:bg-violet-200 dark:group-hover:bg-violet-800 text-violet-600 dark:text-violet-400',
-        };
-        return colorMap[color as keyof typeof colorMap] || colorMap.emerald;
+        // Use softer slate backgrounds with emerald accent text for actions
+        const slateAction = 'bg-slate-100 dark:bg-slate-900 group-hover:bg-slate-200 dark:group-hover:bg-slate-800 text-slate-700 dark:text-slate-300';
+        return slateAction;
     };
+
+    const COLORS = ['#059669', '#10B981', '#34D399', '#6EE7B7', '#A7F3D0'];
+    const featuredProducts = [...(napsCharts.productsData || [])]
+        .sort((a: any, b: any) => (b.value || 0) - (a.value || 0))
+        .slice(0, 6);
+    const stateSignals = [...(napsCharts.stateData || [])].slice(0, 6);
+    const compactStateSignals = stateSignals.slice(0, 4);
+    const extraStateSignals = stateSignals.slice(4);
+    const strategicPillars = [
+        {
+            title: 'Ward-level intelligence',
+            copy: 'Every response helps map local priority products and support needs from ward to national policy.',
+        },
+        {
+            title: 'OWOP readiness',
+            copy: 'The strongest product signals are converted into ward-based industrial focus areas with export potential.',
+        },
+        {
+            title: 'Quarterly tokenization pipeline',
+            copy: 'The top-performing startups are identified every quarter or half-year for support, visibility and scale-up.',
+        },
+    ];
 
     return (
         <AuthenticatedLayout
-            header={
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <h2 className="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
-                            NYP Industrialization Program
-                        </h2>
-
-                    </div>
-                    <div className="flex items-center gap-3">
-                        {/* Role Switcher */}
-                    {dashboardContext.can_switch_roles && dashboardContext.available_roles.length > 0 && (
-                    <div className="relative w-56">
-                        <select
-                        value={currentRole}
-                        onChange={(e) => handleRoleSwitch(e.target.value)}
-                        className="w-full text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-700 dark:text-gray-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition duration-150 ease-in-out"
-                        >
-                        <option value={currentRole}>{formatRoleLabel(roleLabel)}</option>
-                        {dashboardContext.available_roles.map((role) => (
-                            <option key={role} value={role}>
-                            {formatRoleLabel(role.replace('_', ' '))}
-                            </option>
-                        ))}
-                        </select>
-                    </div>
-                    )}
-
-                    </div>
-                </div>
-            }
+            mobileNavItems={sidebarItems}
         >
             <Head title="NYP-IP Dashboard" />
 
-        <div className="py-6">
-            <div className="mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div className="py-3">
+            <div className="mx-auto sm:px-6 lg:px-8 space-y-3">
 
-    {/* Profile Completion Alert */}
-    {user.needsProfileCompletion && (
-        <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-            <div className="flex">
-                <svg className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
-                <div className="ml-3">
-                    <h3 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-                        Complete Your Profile To Unlock All Features & Access Specialized Dashboards & Roles
-                        (Startup, Investor, NYP Senator, Partner, Trainer, etc.)
-                    </h3>
-                    {/* <p className="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
-                        Complete Your Profile To Access Specialized Dashboards & Roles
-                        (Startup, Investor, NYP Senator, Partner, Trainer, etc.).
-                    </p> */}
-                    <button
-                        onClick={() => router.visit(route('profile.edit'))}
-                        className="mt-3 text-sm text-yellow-600 dark:text-yellow-400 underline hover:text-yellow-500"
-                    >
-                        Complete Profile →
-                    </button>
-                </div>
-            </div>
-        </div>
-            )}
-
-    {/* Quick Stats Cards - Horizontal Scroll on Mobile */}
-    <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="flex gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-5 sm:gap-6 min-w-max sm:min-w-0">
-            {/* Total Funding Card */}
-            <div className="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 md:p-6 w-72 sm:w-auto flex-shrink-0 sm:flex-shrink">
-                <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center">
-                            <svg className="w-5 h-5 md:w-6 md:h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 4L13.5 7H7V9H13.5L15 12L21 9ZM7 12V22H9V18H11V22H13V12H7Z"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <div className="ml-3 md:ml-4 flex-1 min-w-0">
-                        <div className="text-sm md:text-base font-medium text-gray-500 dark:text-gray-400">Total Funding</div>
-                        <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white truncate">{stats.totalFunding}</div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Active Funds Card */}
-            <div className="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 md:p-6 w-72 sm:w-auto flex-shrink-0 sm:flex-shrink">
-                <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center">
-                            <svg className="w-5 h-5 md:w-6 md:h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M16 4C18.2 4 20 5.8 20 8C20 10.2 18.2 12 16 12C13.8 12 12 10.2 12 8C12 5.8 13.8 4 16 4ZM8 6C9.1 6 10 6.9 10 8C10 9.1 9.1 10 8 10C6.9 10 6 9.1 6 8C6 6.9 6.9 6 8 6ZM8 12C10.7 12 16 13.3 16 16V18H0V16C0 13.3 5.3 12 8 12ZM16 14C18.7 14 24 15.3 24 18V20H18V18C18 16.9 17.6 15.4 16 14Z"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <div className="ml-3 md:ml-4 flex-1 min-w-0">
-                        <div className="text-sm md:text-base font-medium text-gray-500 dark:text-gray-400">Active Funds</div>
-                        <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">{stats.activeFunds}</div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Training Completed Card */}
-            <div className="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 md:p-6 w-72 sm:w-auto flex-shrink-0 sm:flex-shrink">
-                <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center">
-                            <svg className="w-5 h-5 md:w-6 md:h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M12 3L1 9L5 11.18V17.18L12 21L19 17.18V11.18L21 10.09V17H23V9L12 3ZM18.82 9L12 12.72L5.18 9L12 5.28L18.82 9ZM17 16L12 18.72L7 16V12.27L12 15L17 12.27V16Z"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <div className="ml-3 md:ml-4 flex-1 min-w-0">
-                        <div className="text-sm md:text-base font-medium text-gray-500 dark:text-gray-400">Training Completed</div>
-                        <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">{stats.trainingCompleted}</div>
-                    </div>
-                </div>
-            </div>
-
-            {/* NAP Survey Completed Card */}
-            <div className="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 md:p-6 w-72 sm:w-auto flex-shrink-0 sm:flex-shrink">
-                <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center">
-                            <svg className="w-5 h-5 md:w-6 md:h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M9 12L11 14.5L21 4.5M3 3H21V21H3V3Z"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <div className="ml-3 md:ml-4 flex-1 min-w-0">
-                        <div className="text-sm md:text-base font-medium text-gray-500 dark:text-gray-400">NAP Surveys Completed</div>
-                        <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">{stats.napsCompleted}</div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Community Rank Card */}
-            <div className="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 p-4 md:p-6 w-72 sm:w-auto flex-shrink-0 sm:flex-shrink">
-                <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center">
-                            <svg className="w-5 h-5 md:w-6 md:h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M16 4C18.2 4 20 5.8 20 8S18.2 12 16 12 12 10.2 12 8 13.8 4 16 4M16 14C18.7 14 24 15.3 24 18V20H8V18C8 15.3 13.3 14 16 14M8 6C9.1 6 10 6.9 10 8S9.1 10 8 10 6 9.1 6 8 6.9 6 8 6M8 12C10.7 12 16 13.3 16 16V18H0V16C0 13.3 5.3 12 8 12Z"/>
-                            </svg>
-                        </div>
-                    </div>
-                    <div className="ml-3 md:ml-4 flex-1 min-w-0">
-                        <div className="text-sm md:text-base font-medium text-gray-500 dark:text-gray-400">Community Rank</div>
-                        <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">#{stats.communityRank}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-    {/* Navigation Tabs */}
-    <div className="bg-white dark:bg-gray-800 shadow-sm rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div className="border-b border-gray-200 dark:border-gray-700">
-            <nav className="flex overflow-x-auto px-4" aria-label="Tabs">
-                <div className="flex space-x-4 md:space-x-8">
-                    {tabs.map((tab) => (
+    <div className="grid grid-cols-1 gap-3">
+        <aside className="hidden lg:block">
+            <div className="fixed top-[132px] left-0 bottom-0 z-30 h-[calc(100vh-132px)] w-[260px] overflow-auto border-r border-slate-800/70 bg-slate-950 text-slate-200 shadow-lg shadow-slate-950/40">
+                <div className="px-4 pt-8 pb-3" />
+                <nav className="space-y-2 px-4 pb-4 pt-2">
+                    {sidebarItems.map((item) => (
                         <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id as ActiveTab)}
-                            className={`${
-                                activeTab === tab.id
-                                    ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-                            } whitespace-nowrap py-3 md:py-4 px-1 border-b-2 font-medium text-sm flex items-center space-x-2 transition-colors`}
+                            key={item.id}
+                            onClick={() => handleSidebarClick(item)}
+                            className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium transition ${activeTab === item.target ? 'bg-slate-700/20 text-emerald-300 shadow-inner' : 'text-slate-300 hover:bg-slate-900/80 hover:text-white'}`}
                         >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={tab.icon} />
+                            <svg className={`w-5 h-5 shrink-0 ${activeTab === item.target ? 'text-emerald-300' : 'text-slate-300'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
                             </svg>
-                            <span>{formatRoleLabel(tab.name)}</span>
+                            <span className="truncate">{item.label}</span>
                         </button>
                     ))}
-                </div>
-            </nav>
-        </div>
+                </nav>
+            </div>
+        </aside>
 
-        <div className="p-4 md:p-6">
-            {/* Overview Tab */}
-            {activeTab === 'overview' && (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {/* Recent Activity */}
+        <section className="space-y-3 lg:ml-[calc(260px+2rem)]">
+            <div className="grid gap-3">
+                <div className="bg-slate-950 border border-slate-800 rounded-3xl p-4 shadow-sm text-white">
+                    {/* Compact Account Balance card (wide, short) with dropdown metrics */}
+                    <div className="relative flex items-center justify-between gap-4 h-14">
                         <div>
-                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Recent Activity</h3>
-                            <div className="space-y-3">
-                                {recentActivity.length > 0 ? recentActivity.map((activity, index) => (
-                                    <div key={index} className="flex items-start gap-3 p-3 md:p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                                        <div className={`flex-shrink-0 w-2 h-2 mt-2 rounded-full ${
-                                            activity.status === 'success' ? 'bg-green-500' :
-                                            activity.status === 'pending' ? 'bg-yellow-500' :
-                                            activity.status === 'failed' ? 'bg-red-500' : 'bg-blue-500'
-                                        }`}></div>
-                                        <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-medium text-gray-900 dark:text-white">
-                                                {activity.message}
-                                            </p>
-                                            <div className="flex items-center justify-between mt-1">
-                                                <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">{activity.time}</p>
-                                                {activity.amount && (
-                                                    <span className="text-xs md:text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                                                        {activity.amount}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )) : (
-                                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                                        <p>No recent activity yet</p>
-                                        <p className="text-sm mt-1">Start by exploring training or applying for funding</p>
-                                    </div>
-                                )}
-                            </div>
+                            <p className="text-xs uppercase tracking-[0.24em] text-slate-400">Account Balance</p>
+                            <p className="mt-1 text-3xl font-semibold text-white">
+                                {formatCurrency(user.wallet[selectedCurrency.field], selectedCurrency.symbol)}
+                            </p>
                         </div>
 
-                        {/* Upcoming Events */}
-                        <div>
-                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Upcoming Events</h3>
-                            <div className="space-y-3">
-                                {upcomingEvents.length > 0 ? upcomingEvents.map((event, index) => (
-                                    <div key={index} className="p-3 md:p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                        <div className="flex items-start justify-between">
-                                            <div className="flex-1">
-                                                <h4 className="text-sm font-medium text-gray-900 dark:text-white">{event.title}</h4>
-                                                <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                                    {event.date} • {event.location || 'Virtual'}
-                                                </p>
-                                                {event.registration_deadline && (
-                                                    <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
-                                                        Registration deadline: {event.registration_deadline}
-                                                    </p>
-                                                )}
-                                            </div>
-                                            <div className="flex flex-col items-end gap-2">
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
-                                                    {event.type}
-                                                </span>
-                                                {event.is_registered ? (
-                                                    <span className="text-xs text-green-600 dark:text-green-400 font-medium">
-                                                        ✓ Registered
-                                                    </span>
-                                                ) : (
-                                                    <button className="text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium">
-                                                        Register →
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )) : (
-                                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                                        <p>No upcoming events</p>
-                                        <p className="text-sm mt-1">Check back later for new opportunities</p>
-                                    </div>
-                                )}
+                        <div className="flex items-center gap-3">
+                            <div className="relative">
+                                <BalancesDropdown user={user} selectedCurrency={selectedCurrency} onSelect={setSelectedCurrency} />
                             </div>
+
+                            <button className="rounded-full border border-slate-700 bg-slate-950/80 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-900">Rates</button>
+                            <button className="rounded-full bg-emerald-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-400">+ Add</button>
+                            <button className="rounded-full border border-slate-700 bg-slate-950/80 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-900">Send</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="space-y-5 rounded-3xl border border-slate-800 bg-slate-950/95 p-5 shadow-sm text-white">
+                <section className="rounded-3xl border border-emerald-200/50 bg-slate-950/90 pt-10 pb-6 px-6 text-white shadow-sm">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                                NAP/S Public Metrics &amp; Ward Intelligence
+                            </h2>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                            <Link
+                                href={route('owop-mandate')}
+                                className="inline-flex items-center justify-center rounded-full border border-emerald-300/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:border-emerald-200 hover:bg-emerald-500/10 hover:text-emerald-100"
+                            >
+                                Learn About O.W.O.P/NAP
+                            </Link>
+                            <Link
+                                href={route('survey-public')}
+                                className="inline-flex items-center justify-center rounded-full border border-emerald-400/60 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-emerald-100"
+                            >
+                                Take The Poll
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="grid gap-3 md:grid-cols-4">
+                    <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm dark:border-emerald-800 dark:bg-gray-900">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">Total respondents</p>
+                        <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{napsStats.totalRespondents.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-2xl border border-cyan-200 bg-white p-4 shadow-sm dark:border-cyan-800 dark:bg-gray-900">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-600 dark:text-cyan-400">States reached</p>
+                        <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{napsStats.statesReached}</p>
+                    </div>
+                    <div className="rounded-2xl border border-violet-200 bg-white p-4 shadow-sm dark:border-violet-800 dark:bg-gray-900">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-400">Surveys completed</p>
+                        <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{napsStats.surveysCompleted.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-800 dark:bg-gray-900">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-400">Verified users</p>
+                        <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{napsStats.verifiedUsers.toLocaleString()}</p>
+                    </div>
+                </section>
+                <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">Product signals</p>
+                                <h3 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">Strongest ward-level product opportunities</h3>
+                            </div>
+                            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                                OWOP focus
+                            </span>
+                        </div>
+                        <div className="mt-5 h-60">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={featuredProducts}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                                    <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-15} textAnchor="end" />
+                                    <YAxis tick={{ fontSize: 10 }} />
+                                    <Tooltip contentStyle={{ fontSize: '12px' }} />
+                                    <Bar dataKey="value" fill="#059669" radius={[6, 6, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
                         </div>
                     </div>
 
-                    {/* Quick Actions */}
-                    <div>
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-                            Quick Actions for {roleLabel}
-                        </h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                            {quickActions.map((action) => (
-                                <button
-                                    key={action.id}
-                                    onClick={() => handleQuickAction(action)}
-                                    className="p-3 text-center border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors group"
-                                >
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center mx-auto mb-2 transition-colors ${getActionColorClasses(action.color)}`}>
-                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                                            <path d={action.icon}/>
-                                        </svg>
-                                    </div>
-                                    <span className="text-xs md:text-sm font-medium text-gray-900 dark:text-white block">
-                                        {action.title}
-                                    </span>
-                                    <span className="text-xs text-gray-500 dark:text-gray-400 block mt-1">
-                                        {action.description}
-                                    </span>
-                                </button>
+                    <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+                        <summary className="cursor-pointer text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+                            Strategic pillars · Learn more
+                        </summary>
+                        <div className="mt-4 space-y-3">
+                            {strategicPillars.map((pillar) => (
+                                <div key={pillar.title} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                                    <h4 className="font-semibold text-sm text-slate-900 dark:text-white">{pillar.title}</h4>
+                                    <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{pillar.copy}</p>
+                                </div>
                             ))}
                         </div>
-                    </div>
-                </div>
-            )}
+                    </details>
+                </section>
 
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900 mt-3">
+                    <details className="group" open>
+                        <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+                            <span>Ward-to-product linkage</span>
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">Public planning insight</span>
+                        </summary>
+                        <div className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+                            Explore how ward-level demand maps to product demand and LGA industrial priorities.
+                        </div>
+                        <div className="mt-4">
+                            <LgaProductsLinkage />
+                        </div>
+                    </details>
+                </section>
 
-                {/* Other tab contents would continue here following the same pattern... */}
-        {activeTab === 'wallet' && (
-        <div className="space-y-6">
-        {/* Mobile: 2x2 Grid | Desktop: 4 Column Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
-        {/* USDI Balance */}
-        <div className="bg-gradient-to-r from-emerald-500 to-pink-600 rounded-xl p-4 md:p-6 text-white">
-        <div className="flex items-center justify-between mb-2 md:mb-4">
-            <h3 className="text-sm md:text-lg font-medium">Industrial USD</h3>
-            <span className="text-xs md:text-sm opacity-80">USDI</span>
-        </div>
-        <div className="text-xl md:text-3xl font-bold mb-2 md:mb-3">${user.wallet.usdi}</div>
-        <div className="flex gap-1 md:gap-2">
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Send
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Receive
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Swap
-            </button>
-        </div>
-        </div>
-
-        {/* IND Balance */}
-        <div className="bg-gradient-to-r from-emerald-500 to-purple-600 rounded-xl p-4 md:p-6 text-white">
-        <div className="flex items-center justify-between mb-2 md:mb-4">
-            <h3 className="text-sm md:text-lg font-medium">Industrial Fund</h3>
-            <span className="text-xs md:text-sm opacity-80">$IND</span>
-        </div>
-        <div className="text-xl md:text-3xl font-bold mb-2 md:mb-3">{user.wallet.ind}</div>
-        <div className="flex gap-1 md:gap-2">
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Send
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Receive
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Swap
-            </button>
-        </div>
-        </div>
-
-        {/* NGNI Balance */}
-        <div className="bg-gradient-to-r from-emerald-500 to-blue-600 rounded-xl p-4 md:p-6 text-white">
-        <div className="flex items-center justify-between mb-2 md:mb-4">
-            <h3 className="text-sm md:text-lg font-medium">Industrial Naira</h3>
-            <span className="text-xs md:text-sm opacity-80">NGNI</span>
-        </div>
-        <div className="text-xl md:text-3xl font-bold mb-2 md:mb-3">{user.wallet.ngni}</div>
-        <div className="flex gap-1 md:gap-2">
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Send
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Receive
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Swap
-            </button>
-        </div>
-        </div>
-
-        {/* NGN Balance */}
-        <div className="bg-gradient-to-r from-emerald-500 to-orange-600 rounded-xl p-4 md:p-6 text-white">
-        <div className="flex items-center justify-between mb-2 md:mb-4">
-            <h3 className="text-sm md:text-lg font-medium">Naira</h3>
-            <span className="text-xs md:text-sm opacity-80">NGN</span>
-        </div>
-        <div className="text-xl md:text-3xl font-bold mb-2 md:mb-3">₦{user.wallet.ngn}</div>
-        <div className="flex gap-1 md:gap-2">
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Send
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Receive
-            </button>
-            <button className="flex-1 bg-white/20 hover:bg-white/30 py-1.5 md:py-2 px-2 md:px-3 rounded-lg text-xs md:text-sm font-medium transition-colors">
-            Swap
-            </button>
-        </div>
-        </div>
-        </div>
-        </div>
-        )}
-            {activeTab === 'funding' && (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 gap-6">
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-medium text-gray-900 dark:text-white">Tokenization Funding</h3>
-                            <div className="p-8 rounded-lg border border-gray-200 dark:border-gray-700 bg-white/5 dark:bg-transparent text-center">
-                                <p className="text-sm text-gray-600 dark:text-gray-300 mb-6">
-                                    Tokenize your company, invoices, or projects to unlock capital and liquidity opportunities on our platform.
-                                </p>
-                                <a
-                                    href="https://luxuryxtech.org.ng/tokenization"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-block"
-                                >
-                                    <button className="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-6 rounded-lg transition-colors">
-                                        Kickstart Tokenization Application
+                <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+                        <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Employment Distribution</h2>
+                        {napsCharts.employmentData && napsCharts.employmentData.length > 0 ? (
+                            <>
+                                <ResponsiveContainer width="100%" height={140}>
+                                    <PieChart>
+                                        <Pie
+                                            data={napsCharts.employmentData}
+                                            dataKey="value"
+                                            nameKey="name"
+                                            cx="50%"
+                                            cy="50%"
+                                            outerRadius={55}
+                                            isAnimationActive={false}
+                                        >
+                                            {napsCharts.employmentData.map((_: any, i: number) => (
+                                                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                    </PieChart>
+                                </ResponsiveContainer>
+                                <div className="mt-2 space-y-1">
+                                    {napsCharts.employmentData.slice(0, 4).map((item: any, i: number) => (
+                                        <div key={i} className="flex items-center gap-2 text-xs">
+                                            <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                            <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name}</span>
+                                            <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                {napsCharts.employmentData.length > 4 && (
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setExpandedDataModal('employment');
+                                        }}
+                                        className="mt-2 w-full text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                                    >
+                                        Visualize All {napsCharts.employmentData.length} Items
                                     </button>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {activeTab === 'training' && (
-            <div className="text-center py-12">
-                <p className="text-gray-600 dark:text-gray-400 mb-4 text-sm">
-                Checkout Your Training Dashboard
-                </p>
-                <a
-                    href='/training'
-                    className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-colors focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 inline-block"
-                >
-                    Explore Trainings
-                </a>
-            </div>
-            )}
-
-            {activeTab === 'naps' && (
-            <div className="text-center py-12">
-                <p className="text-gray-600 dark:text-gray-400 mb-4 text-sm">
-                Checkout NAP Survey
-                </p>
-                <a
-                    href='/naps'
-                    className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-colors focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 inline-block"
-                >
-                    Explore NAP
-                </a>
-            </div>
-            )}
-
-
-            {activeTab === 'community' && (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {/* Sector Clusters */}
-                        <div>
-                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Your Sector Clusters</h3>
-                            <div className="space-y-3">
-                                {[
-                                    { cluster: 'Technology & Innovation', members: '0', activity: 'Very Active', role: 'Member' },
-                                    { cluster: 'Agriculture & Food Processing', members: '0', activity: 'Active', role: 'Contributor' },
-                                    { cluster: 'Manufacturing & Trade', members: '0', activity: 'Moderate', role: 'Observer' },
-                                    { cluster: 'Finace', members: '0', activity: 'Moderate', role: 'Observer' },
-                                    { cluster: 'Logistics', members: '0', activity: 'Active', role: 'Observer' },
-                                    { cluster: 'Communications', members: '0', activity: 'Moderate', role: 'Observer' }
-                                ].map((cluster, index) => (
-                                    <div key={index} className="p-3 md:p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                        <div className="flex items-start justify-between mb-2">
-                                            <h4 className="text-sm font-medium text-gray-900 dark:text-white">{cluster.cluster}</h4>
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
-                                                {cluster.role}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between text-xs md:text-sm text-gray-600 dark:text-gray-400">
-                                            <span>{cluster.members} members</span>
-                                            <span className={`${
-                                                cluster.activity === 'Very Active' ? 'text-green-600 dark:text-green-400' :
-                                                cluster.activity === 'Active' ? 'text-blue-600 dark:text-blue-400' : 'text-yellow-600 dark:text-yellow-400'
-                                            }`}>
-                                                {cluster.activity}
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Recent Forum Activity */}
-                        <div>
-                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Mentorship Program</h3>
-                            <div className="space-y-3">
-                                    <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
-                            <div className="p-3 md:p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                                <div className="flex items-center gap-3 mb-3">
-                                    <div className="w-10 h-10 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-full flex items-center justify-center">
-                                        <span className="text-white font-medium text-xs">AO</span>
-                                    </div>
-                                    <div>
-                                        <h4 className="text-sm font-medium text-gray-900 dark:text-white">Dr. Adunni Okafor</h4>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Senior Business Strategist</p>
-                                    </div>
-                                </div>
-                                <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">Specializes in scaling tech startups and business model optimization.</p>
-                                <button className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs md:text-sm font-medium rounded-lg transition-colors">
-                                    Schedule Session
-                                </button>
-                            </div>
-
-                            <div className="p-3 md:p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                                <div className="flex items-center gap-3 mb-3">
-                                    <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-pink-600 rounded-full flex items-center justify-center">
-                                        <span className="text-white font-medium text-xs">EM</span>
-                                    </div>
-                                    <div>
-                                        <h4 className="text-sm font-medium text-gray-900 dark:text-white">Engr. Emeka Mbachu</h4>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Tech Innovation Lead</p>
-                                    </div>
-                                </div>
-                                <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">Expert in product development, technical architecture, and team building.</p>
-                                <button className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs md:text-sm font-medium rounded-lg transition-colors">
-                                    Schedule Session
-                                </button>
-                            </div>
-                            <div className="p-3 md:p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                                <div className="flex items-center gap-3 mb-3">
-                                    <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-pink-600 rounded-full flex items-center justify-center">
-                                        <span className="text-white font-medium text-xs">EM</span>
-                                    </div>
-                                    <div>
-                                        <h4 className="text-sm font-medium text-gray-900 dark:text-white">Engr. Emeka Mbachu</h4>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Tech Innovation Lead</p>
-                                    </div>
-                                </div>
-                                <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">Expert in product development, technical architecture, and team building.</p>
-                                <button className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs md:text-sm font-medium rounded-lg transition-colors">
-                                    Schedule Session
-                                </button>
-                            </div>
-                        </div>
-                            </div>
-                        </div>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+                        )}
                     </div>
 
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+                        <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Product Distribution</h2>
+                        {napsCharts.productsData && napsCharts.productsData.length > 0 ? (
+                            <>
+                                <ResponsiveContainer width="100%" height={140}>
+                                    <PieChart>
+                                        <Pie
+                                            data={napsCharts.productsData}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={35}
+                                            outerRadius={55}
+                                            paddingAngle={1}
+                                            dataKey="value"
+                                            isAnimationActive={false}
+                                        >
+                                            {napsCharts.productsData.map((_: any, i: number) => (
+                                                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                    </PieChart>
+                                </ResponsiveContainer>
+                                <div className="mt-2 space-y-1">
+                                    {napsCharts.productsData.slice(0, 4).map((item: any, i: number) => (
+                                        <div key={i} className="flex items-center gap-2 text-xs">
+                                            <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                            <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name}</span>
+                                            <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                {napsCharts.productsData.length > 4 && (
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setExpandedDataModal('products');
+                                        }}
+                                        className="mt-2 w-full text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                                    >
+                                        Visualize All {napsCharts.productsData.length} Items
+                                    </button>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+                        )}
+                    </div>
 
-                </div>
-            )}
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+                        <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Skills Distribution</h2>
+                        {napsCharts.skillsData && napsCharts.skillsData.length > 0 ? (
+                            <>
+                                <ResponsiveContainer width="100%" height={140}>
+                                    <PieChart>
+                                        <Pie
+                                            data={napsCharts.skillsData}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={35}
+                                            outerRadius={55}
+                                            paddingAngle={1}
+                                            dataKey="count"
+                                            isAnimationActive={false}
+                                        >
+                                            {napsCharts.skillsData.map((_: any, i: number) => (
+                                                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                    </PieChart>
+                                </ResponsiveContainer>
+                                <div className="mt-2 space-y-1">
+                                    {napsCharts.skillsData.slice(0, 4).map((item: any, i: number) => (
+                                        <div key={i} className="flex items-center gap-2 text-xs">
+                                            <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                            <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name || `Skill ${item.id}`}</span>
+                                            <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.count}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                {napsCharts.skillsData.length > 4 && (
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setExpandedDataModal('skills');
+                                        }}
+                                        className="mt-2 w-full text-center text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 py-1 rounded hover:bg-cyan-50 dark:hover:bg-cyan-900/20 transition-colors"
+                                    >
+                                        Visualize All {napsCharts.skillsData.length} Items
+                                    </button>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+                        )}
+                    </div>
+
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+                        <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Funding Support</h2>
+                        {napsCharts.fundingData && napsCharts.fundingData.length > 0 ? (
+                            <>
+                                <ResponsiveContainer width="100%" height={140}>
+                                    <PieChart>
+                                        <Pie
+                                            data={napsCharts.fundingData}
+                                            dataKey="value"
+                                            nameKey="name"
+                                            cx="50%"
+                                            cy="50%"
+                                            outerRadius={55}
+                                            isAnimationActive={false}
+                                        >
+                                            {napsCharts.fundingData.map((_: any, i: number) => (
+                                                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                    </PieChart>
+                                </ResponsiveContainer>
+                                <div className="mt-2 space-y-1">
+                                    {napsCharts.fundingData.slice(0, 4).map((item: any, i: number) => (
+                                        <div key={i} className="flex items-center gap-2 text-xs">
+                                            <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                            <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name}</span>
+                                            <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                {napsCharts.fundingData.length > 4 && (
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setExpandedDataModal('funding');
+                                        }}
+                                        className="mt-2 w-full text-center text-xs font-semibold text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 py-1 rounded hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
+                                    >
+                                        Visualize All {napsCharts.fundingData.length} Items
+                                    </button>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+                        )}
+                    </div>
+                </section>
+
+            </div>
+
+        </section>
+    </div>
+
+    {/* Compact Recent Activity (tabs collapsed) */}
+    <div className="bg-slate-950/95 shadow-sm rounded-[24px] border border-slate-800/70 overflow-hidden p-3 md:p-4 lg:ml-[calc(300px+2rem)]">
+        <h3 className="text-lg font-medium text-white mb-2">Recent Activity</h3>
+        <div className="text-center py-3 md:py-4 text-slate-300">
+            <p>No recent activity yet</p>
+            <p className="text-sm mt-1 text-slate-400">Start by exploring training or applying for funding</p>
         </div>
     </div>
 
-    {/* NYP Success Story Highlight */}
-    <div className="bg-gradient-to-r from-emerald-500/10 to-teal-500/10 dark:from-emerald-600/20 dark:to-teal-600/20 rounded-xl p-4 md:p-6 border border-emerald-200 dark:border-emerald-800">
-        <div className="flex flex-col md:flex-row items-start gap-4">
-            <div className="flex-shrink-0">
-                <div className="w-12 h-12 md:w-16 md:h-16 bg-gradient-to-r from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center">
-                    <svg className="w-6 h-6 md:w-8 md:h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 2L2 7V10C2 16 6 20.5 12 22C18 20.5 22 16 22 10V7L12 2Z"/>
-                    </svg>
-                </div>
-            </div>
-            <div className="flex-1">
-                <div className="flex items-center space-x-2 mb-2">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                        NYP Believes in You — We Empower Nation Builders
-                    </h3>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
-                        Testimonials
-                    </span>
-                </div>
-                <p className="text-gray-600 dark:text-gray-300 mb-4">
-                    "NYP-IP (Portal) is poised to change the entreprenerial development narrative, the vision is huge and global, an intercourse of StartUp Incubation, Equity Funding, Training Programs, TrdeFi Funding."
-                </p>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-emerald-600 rounded-full flex items-center justify-center">
-                            <span className="text-white font-medium text-xs">AT</span>
-                        </div>
-                        <div>
-                            <div className="text-sm font-medium text-gray-900 dark:text-white">Adebayo Ademola</div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">Featured Success Story • Tech Entrepreneur</div>
-                        </div>
-                    </div>
-                    <button className="text-sm text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium">
-                        Read Full Story →
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {/* NYP Success Story Highlight removed as requested */}
     </div>
     </div>
     </AuthenticatedLayout>

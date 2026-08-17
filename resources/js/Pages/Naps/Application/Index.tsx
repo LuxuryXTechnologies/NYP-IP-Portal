@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import NapsLayout from '@/Layouts/Naps/NapsLayout';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Head } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import napsApi from '@/services/napsApi';
 import RegistrationFormComponent from './Partials/RegistrationFormComponent';
 import LgaProductsLinkage from '../Dashboard/LgaProductsLinkage';
 
 const COLORS = ['#059669', '#10B981', '#34D399', '#6EE7B7', '#A7F3D0'];
-type ViewType = 'landing' | 'register' | 'survey' | 'complete' | 'admin' | 'analytics-employment' | 'analytics-products' | 'analytics-skills' | 'analytics-funding';
+type ViewType = 'landing' | 'public' | 'register' | 'survey' | 'complete' | 'admin' | 'analytics-employment' | 'analytics-products' | 'analytics-skills' | 'analytics-funding';
 
 interface SurveyData {
   firstName: string;
@@ -54,6 +54,24 @@ interface SkillGroup {
   sub_skills: SubSkill[];
 }
 
+interface NapsPageProps {
+  stats?: {
+    totalRespondents: number;
+    surveysCompleted: number;
+    verifiedUsers: number;
+    statesReached: number;
+  };
+  charts?: {
+    employmentData: any[];
+    skillsData: any[];
+    productsData: any[];
+    fundingData: any[];
+    stateData: any[];
+  };
+  public?: boolean;
+  initialView?: ViewType;
+}
+
 const skills = [
   { id: 1, name: 'Web Development', category: 'digital' },
   { id: 2, name: 'Graphic Design', category: 'digital' },
@@ -68,8 +86,9 @@ const products = [
   'Textile/Adire', 'Shoe Manufacturing', 'Soap Production', 'Software Development'
 ];
 
-export default function NAPSDemo() {
-  const [currentView, setCurrentView] = useState<ViewType>('landing');
+export default function NAPSDemo({ stats: initialStats, charts: initialCharts, public: isPublic = false, initialView }: NapsPageProps) {
+  const startingView: ViewType = initialView ?? (isPublic ? 'public' : 'landing');
+  const [currentView, setCurrentView] = useState<ViewType>(startingView);
   const [surveyStep, setSurveyStep] = useState(1);
   const [selectedSkills, setSelectedSkills] = useState<number[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -83,14 +102,14 @@ export default function NAPSDemo() {
   const [skillGroups, setSkillGroups] = useState<SkillGroup[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
 
-  const [stats, setStats] = useState({
+  const [stats, setStats] = useState(initialStats || {
     totalRespondents: 0,
     surveysCompleted: 0,
     verifiedUsers: 0,
     statesReached: 0
   });
 
-  const [chartData, setChartData] = useState<any>({
+  const [chartData, setChartData] = useState<any>(initialCharts || {
     employmentData: [],
     skillsData: [],
     productsData: [],
@@ -189,6 +208,16 @@ export default function NAPSDemo() {
       alert('Failed to download PDF. Please try again.');
     }
   };
+
+  useEffect(() => {
+    if (initialStats) {
+      setStats(initialStats);
+    }
+
+    if (initialCharts) {
+      setChartData(initialCharts);
+    }
+  }, [initialStats, initialCharts]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -417,11 +446,14 @@ export default function NAPSDemo() {
               >
                 <span className="absolute inset-0 bg-gradient-to-r from-cyan-500 to-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></span>
                 <span className="relative inline-flex items-center gap-2">
-                  ✨ Register & Participate
+                  Register & Participate
                 </span>
               </button>
-              <button className="px-8 py-3.5 bg-white/5 backdrop-blur-xl border border-white/20 text-white font-semibold rounded-lg hover:bg-white/10 hover:border-white/40 transition-all duration-300 transform hover:scale-105 text-sm">
-                📊 View Dashboard
+              <button
+                onClick={() => window.location.href = route('naps.public')}
+                className="px-8 py-3.5 bg-white/5 backdrop-blur-xl border border-white/20 text-white font-semibold rounded-lg hover:bg-white/10 hover:border-white/40 transition-all duration-300 transform hover:scale-105 text-sm"
+              >
+                View Dashboard
               </button>
             </div>
           </div>
@@ -429,7 +461,7 @@ export default function NAPSDemo() {
 
         {/* Charts Section - Immediately Following NAP/S Banner */}
         <div className="relative z-10 px-4 py-12">
-          <AdminDashboard />
+          {isPublic ? <PublicDashboard /> : <AdminDashboard />}
         </div>
       </div>
     </>
@@ -443,7 +475,7 @@ export default function NAPSDemo() {
           onClick={() => setCurrentView('landing')}
           className="mb-4 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
         >
-          ← Back
+          Back
         </button>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700 transition-colors duration-300">
@@ -481,7 +513,7 @@ export default function NAPSDemo() {
           onClick={() => setCurrentView('register')}
           className="mb-4 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
         >
-          ← Back
+          ? Back
         </button>
 
         {error && (
@@ -554,7 +586,7 @@ export default function NAPSDemo() {
                   {selectedSkills.length > 0 && (
                     <div className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-4 py-2 rounded-lg">
                       <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                        ✓ {selectedSkills.length} skill{selectedSkills.length !== 1 ? 's' : ''} selected
+                        {selectedSkills.length} skill{selectedSkills.length !== 1 ? 's' : ''} selected
                       </p>
                     </div>
                   )}
@@ -573,7 +605,7 @@ export default function NAPSDemo() {
                           <p className="text-sm text-gray-600 dark:text-gray-400">{group.sub_skills.length} skills available</p>
                         </div>
                         <span className={`transition-transform ${expandedGroups.has(group.id) ? 'rotate-180' : ''}`}>
-                          ▼
+                          ?
                         </span>
                       </button>
 
@@ -625,17 +657,17 @@ export default function NAPSDemo() {
           {/* Step 3: Product - One Ward One Product */}
           {surveyStep === 3 && (
             <div className="space-y-6">
-              <div className="bg-gradient-to-r from-blue-50 to-emerald-50 dark:from-blue-900/30 dark:to-emerald-900/30 p-6 rounded-lg mb-6 border border-blue-200 dark:border-blue-800">
-                <h3 className="font-semibold text-blue-800 dark:text-blue-300 mb-2 flex items-center gap-2">
-                  <span className="text-2xl">🏭</span> One Ward One Product (OWOP)
+              <div className="bg-gradient-to-r from-emerald-50 to-emerald-50 dark:from-emerald-900/30 dark:to-emerald-900/30 p-6 rounded-lg mb-6 border border-emerald-200 dark:border-emerald-800">
+                <h3 className="font-semibold text-emerald-800 dark:text-emerald-300 mb-2">
+                  One Ward One Product (OWOP)
                 </h3>
-                <p className="text-blue-700 dark:text-blue-400 text-sm mb-3">Vote for products your ward should focus on producing and exporting. Select up to 2 sectors/products.</p>
+                <p className="text-emerald-700 dark:text-emerald-400 text-sm mb-3">Vote for products your ward should focus on producing and exporting. Select up to 2 sectors/products.</p>
               </div>
 
               {/* Ward Priorities Recommendation */}
               {wardPriorities.length > 0 && (
                 <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-4">
-                  <h4 className="font-semibold text-amber-800 dark:text-amber-300 mb-2">🎯 Recommended for Your Ward</h4>
+                  <h4 className="font-semibold text-amber-800 dark:text-amber-300 mb-2">Recommended for Your Ward</h4>
                   <div className="space-y-2">
                     {wardPriorities.map((priority, idx) => (
                       <div key={idx} className="text-sm text-amber-700 dark:text-amber-200">
@@ -691,7 +723,7 @@ export default function NAPSDemo() {
                     {surveyData.selectedProduct && (
                       <div className="mt-2 p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg">
                         <p className="text-sm text-emerald-800 dark:text-emerald-200">
-                          ✓ Primary choice: <strong>{surveyData.selectedProduct}</strong>
+                          Primary choice: <strong>{surveyData.selectedProduct}</strong>
                         </p>
                       </div>
                     )}
@@ -755,9 +787,9 @@ export default function NAPSDemo() {
                           ))}
                         </select>
                         {surveyData.secondaryProduct && (
-                          <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                            <p className="text-sm text-blue-800 dark:text-blue-200">
-                              ✓ Secondary choice: <strong>{surveyData.secondaryProduct}</strong>
+                          <div className="mt-2 p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+                            <p className="text-sm text-emerald-800 dark:text-emerald-200">
+                              Secondary choice: <strong>{surveyData.secondaryProduct}</strong>
                             </p>
                           </div>
                         )}
@@ -775,12 +807,13 @@ export default function NAPSDemo() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Funding Support Needed</label>
                 <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { name: 'Traditional Loan', tooltip: 'Conventional bank loans with fixed terms and interest rates' },
-                    { name: 'TradeFi Funding', tooltip: 'Traditional finance solutions including invoice factoring and trade credit' },
-                    { name: 'Tokenization', tooltip: 'Blockchain-based funding through digital asset creation and token sales' },
-                    { name: 'Equity Funding', tooltip: 'Investment capital in exchange for ownership stake in your business' }
-                  ].map((item, i) => (
+                  {
+                    [
+                      { name: 'Invoice Financing', tooltip: 'Invoice financing (tokenized) � convert receivables into working capital. Learn more', url: 'https://luxuryxtech.org.ng/tokenizable-assets/invoice-financing' },
+                      { name: 'Export Financing', tooltip: 'Export financing (tokenized) � support cross-border trade. Learn more', url: 'https://luxuryxtech.org.ng/tokenizable-assets/export-financing' },
+                      { name: 'Import Financing', tooltip: 'Import financing (tokenized) � finance imports through tokenized instruments. Learn more', url: 'https://luxuryxtech.org.ng/tokenizable-assets/import-financing' },
+                      { name: 'Startup Tokenization', tooltip: 'Startup tokenization � blockchain-based funding through digital asset creation and token sales' }
+                    ].map((item, i) => (
                     <div key={i} className="relative group">
                       <button
                         type="button"
@@ -800,7 +833,21 @@ export default function NAPSDemo() {
                       </button>
                       <div className="absolute top-full left-0 right-0 mt-2 px-4 py-3 bg-gradient-to-br from-emerald-500 to-teal-600 dark:from-emerald-600 dark:to-teal-700 text-white text-sm rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 transform group-hover:translate-y-0 translate-y-2 z-20 shadow-xl">
                         <div className="absolute -top-2 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-8 border-r-8 border-b-8 border-transparent border-b-emerald-500 dark:border-b-emerald-600"></div>
-                        <p className="text-center leading-relaxed">{item.tooltip}</p>
+                        <div className="text-center leading-relaxed">
+                          <p>{item.tooltip}</p>
+                          {item.url && (
+                            <div className="mt-2">
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="inline-block text-xs font-semibold underline text-white/90 hover:text-white"
+                              >
+                                Learn
+                              </a>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -865,7 +912,7 @@ export default function NAPSDemo() {
               >
                 {isSubmitting ? (
                   <span className="flex items-center justify-center gap-2">
-                    <span className="inline-block animate-spin">⏳</span>
+                    <span className="inline-block animate-spin">?</span>
                     Submitting...
                   </span>
                 ) : (
@@ -884,7 +931,7 @@ export default function NAPSDemo() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-16 px-4 transition-colors duration-300">
       <div className="max-w-2xl mx-auto text-center">
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-12 border border-gray-200 dark:border-gray-700">
-          <div className="text-7xl mb-6">🎉</div>
+          <div className="text-7xl mb-6">?</div>
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">
             Thank You!
           </h1>
@@ -897,8 +944,8 @@ export default function NAPSDemo() {
 
           <button
             onClick={() => {
-              setCurrentView('landing');
-              setSurveyStep(1);
+              // Ensure user returns to the dashboard home page
+              router.visit(route('dashboard'));
             }}
             className="px-8 py-3 bg-emerald-600 dark:bg-emerald-500 text-white rounded-lg hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-all shadow-lg hover:shadow-xl transform hover:scale-105"
           >
@@ -908,6 +955,434 @@ export default function NAPSDemo() {
       </div>
     </div>
   );
+
+  // Public-facing dashboard for stakeholders and partners
+  const PublicDashboard = () => {
+    const featuredProducts = [...(chartData.productsData || [])]
+      .sort((a: any, b: any) => (b.value || 0) - (a.value || 0))
+      .slice(0, 6);
+
+    const featuredSkills = [...(chartData.skillsData || [])]
+      .sort((a: any, b: any) => (b.count || 0) - (a.count || 0))
+      .slice(0, 6);
+
+    const featuredFunding = [...(chartData.fundingData || [])]
+      .sort((a: any, b: any) => (b.value || 0) - (a.value || 0))
+      .slice(0, 6);
+
+    const stateSignals = [...(chartData.stateData || [])].slice(0, 6);
+
+    const compactSkillItems = featuredSkills.slice(0, 4);
+    const extraSkillItems = featuredSkills.slice(4);
+    const compactFundingItems = featuredFunding.slice(0, 4);
+    const extraFundingItems = featuredFunding.slice(4);
+    const compactStateSignals = stateSignals.slice(0, 4);
+    const extraStateSignals = stateSignals.slice(4);
+
+    const strategicPillars = [
+      {
+        title: 'Ward-level intelligence',
+        copy: 'Every response helps map local priority products and support needs from ward to national policy.',
+      },
+      {
+        title: 'OWOP readiness',
+        copy: 'The strongest product signals are converted into ward-based industrial focus areas with export potential.',
+      },
+      {
+        title: 'Quarterly tokenization pipeline',
+        copy: 'The top-performing startups are identified every quarter or half-year for support, visibility and scale-up.',
+      },
+    ];
+
+    return (
+      <div className="space-y-5">
+        <section className="mt-6 rounded-3xl border border-emerald-200/50 bg-slate-950/90 pt-10 pb-6 px-6 text-white shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                NAP/S Public Metrics &amp; Ward Intelligence
+              </h2>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                href="/owop-mandate"
+                className="inline-flex items-center justify-center rounded-full border border-emerald-300/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:border-emerald-200 hover:bg-emerald-500/10 hover:text-emerald-100"
+              >
+                Learn About O.W.O.P/NAP
+              </Link>
+              <button
+                onClick={() => setCurrentView('register')}
+                className="inline-flex items-center justify-center rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              >
+                Take The Poll
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid gap-3 md:grid-cols-4">
+          <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm dark:border-emerald-800 dark:bg-gray-900">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">Total respondents</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{stats.totalRespondents.toLocaleString()}</p>
+          </div>
+          <div className="rounded-2xl border border-cyan-200 bg-white p-4 shadow-sm dark:border-cyan-800 dark:bg-gray-900">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-600 dark:text-cyan-400">States reached</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{stats.statesReached}</p>
+          </div>
+          <div className="rounded-2xl border border-violet-200 bg-white p-4 shadow-sm dark:border-violet-800 dark:bg-gray-900">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-400">Surveys completed</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{stats.surveysCompleted.toLocaleString()}</p>
+          </div>
+          <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-800 dark:bg-gray-900">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-400">Verified users</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">{stats.verifiedUsers.toLocaleString()}</p>
+          </div>
+        </section>
+
+        <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">Product signals</p>
+                <h3 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">Strongest ward-level product opportunities</h3>
+              </div>
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                OWOP focus
+              </span>
+            </div>
+            <div className="mt-5 h-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={featuredProducts}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-15} textAnchor="end" />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip contentStyle={{ fontSize: '12px' }} />
+                  <Bar dataKey="value" fill="#059669" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+            <summary className="cursor-pointer text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+              Strategic pillars -+ Learn more
+            </summary>
+            <div className="mt-4 space-y-3">
+              {strategicPillars.map((pillar) => (
+                <div key={pillar.title} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                  <h4 className="font-semibold text-sm text-slate-900 dark:text-white">{pillar.title}</h4>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{pillar.copy}</p>
+                </div>
+              ))}
+            </div>
+          </details>
+        </section>
+
+        <section className="grid gap-5 lg:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">Skill clusters</p>
+                <h3 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">Capabilities across the network</h3>
+              </div>
+            </div>
+            <div className="mt-4 space-y-2">
+              {compactSkillItems.map((skill: any, index: number) => (
+                <div key={skill.name || index} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{skill.name}</span>
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{skill.count} signals</span>
+                </div>
+              ))}
+              {extraSkillItems.length > 0 && (
+                <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                  <summary className="cursor-pointer font-semibold text-slate-900 dark:text-white">View {extraSkillItems.length} more skills</summary>
+                  <div className="mt-3 space-y-2">
+                    {extraSkillItems.map((skill: any, index: number) => (
+                      <div key={skill.name || index} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+                        <span className="text-sm text-slate-700 dark:text-slate-200">{skill.name}</span>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{skill.count} signals</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400">Funding signals</p>
+                <h3 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">Support priorities</h3>
+              </div>
+            </div>
+            <div className="mt-4 space-y-2">
+              {compactFundingItems.map((item: any, index: number) => (
+                <div key={item.name || index} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{item.name}</span>
+                  <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">{item.value} mentions</span>
+                </div>
+              ))}
+              {extraFundingItems.length > 0 && (
+                <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                  <summary className="cursor-pointer font-semibold text-slate-900 dark:text-white">View {extraFundingItems.length} more funding items</summary>
+                  <div className="mt-3 space-y-2">
+                    {extraFundingItems.map((item: any, index: number) => (
+                      <div key={item.name || index} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+                        <span className="text-sm text-slate-700 dark:text-slate-200">{item.name}</span>
+                        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">{item.value} mentions</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+          <details className="group" open>
+            <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600 dark:text-cyan-400">
+              <span>State reach</span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">Top 6 states</span>
+            </summary>
+            <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {compactStateSignals.map((state: any) => (
+                <div key={state.state} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-white">{state.state}</span>
+                    <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300">{state.respondents}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {extraStateSignals.length > 0 && (
+              <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                <summary className="cursor-pointer font-semibold text-slate-900 dark:text-white">View {extraStateSignals.length} more states</summary>
+                <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                  {extraStateSignals.map((state: any) => (
+                    <div key={state.state} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-white">{state.state}</span>
+                        <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300">{state.respondents}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </details>
+        </section>
+
+        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+            <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Employment Distribution</h2>
+            {chartData.employmentData && chartData.employmentData.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height={140}>
+                  <PieChart>
+                    <Pie
+                      data={chartData.employmentData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={55}
+                      isAnimationActive={false}
+                    >
+                      {chartData.employmentData.map((_: any, i: number) => (
+                        <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="mt-2 space-y-1">
+                  {chartData.employmentData.slice(0, 4).map((item: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2 text-xs">
+                      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                      <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name}</span>
+                      <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+                {chartData.employmentData.length > 4 && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedDataModal('employment');
+                    }}
+                    className="mt-2 w-full text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                  >
+                    Visualize All {chartData.employmentData.length} Items
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+            <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Product Distribution</h2>
+            {chartData.productsData && chartData.productsData.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height={140}>
+                  <PieChart>
+                    <Pie
+                      data={chartData.productsData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={35}
+                      outerRadius={55}
+                      paddingAngle={1}
+                      dataKey="value"
+                      isAnimationActive={false}
+                    >
+                      {chartData.productsData.map((_: any, i: number) => (
+                        <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="mt-2 space-y-1">
+                  {chartData.productsData.slice(0, 4).map((item: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2 text-xs">
+                      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                      <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name}</span>
+                      <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+                {chartData.productsData.length > 4 && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedDataModal('products');
+                    }}
+                    className="mt-2 w-full text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                  >
+                    Visualize All {chartData.productsData.length} Items
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+            <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Skills Distribution</h2>
+            {chartData.skillsData && chartData.skillsData.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height={140}>
+                  <PieChart>
+                    <Pie
+                      data={chartData.skillsData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={35}
+                      outerRadius={55}
+                      paddingAngle={1}
+                      dataKey="count"
+                      isAnimationActive={false}
+                    >
+                      {chartData.skillsData.map((_: any, i: number) => (
+                        <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="mt-2 space-y-1">
+                  {chartData.skillsData.slice(0, 4).map((item: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2 text-xs">
+                      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                      <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name || `Skill ${item.id}`}</span>
+                      <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.count}</span>
+                    </div>
+                  ))}
+                </div>
+                {chartData.skillsData.length > 4 && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedDataModal('skills');
+                    }}
+                    className="mt-2 w-full text-center text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 py-1 rounded hover:bg-cyan-50 dark:hover:bg-cyan-900/20 transition-colors"
+                  >
+                    Visualize All {chartData.skillsData.length} Items
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 border border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-lg">
+            <h2 className="text-base font-semibold mb-3 text-gray-800 dark:text-gray-100 line-clamp-2">Funding Support</h2>
+            {chartData.fundingData && chartData.fundingData.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height={140}>
+                  <PieChart>
+                    <Pie
+                      data={chartData.fundingData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={55}
+                      isAnimationActive={false}
+                    >
+                      {chartData.fundingData.map((_: any, i: number) => (
+                        <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="mt-2 space-y-1">
+                  {chartData.fundingData.slice(0, 4).map((item: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2 text-xs">
+                      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                      <span className="text-gray-700 dark:text-gray-300 truncate flex-1">{item.name}</span>
+                      <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+                {chartData.fundingData.length > 4 && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedDataModal('funding');
+                    }}
+                    className="mt-2 w-full text-center text-xs font-semibold text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 py-1 rounded hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
+                  >
+                    Visualize All {chartData.fundingData.length} Items
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-500 dark:text-gray-400 text-center py-6 text-sm">No data</p>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-900">
+          <details className="group" open>
+            <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+              <span>Ward-to-product linkage</span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">Public planning insight</span>
+            </summary>
+            <div className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+              Explore how ward-level demand maps to product demand and LGA industrial priorities.
+            </div>
+            <div className="mt-4">
+              <LgaProductsLinkage />
+            </div>
+          </details>
+        </section>
+      </div>
+    );
+  };
 
   // Admin Dashboard
   const AdminDashboard = () => {
@@ -1010,7 +1485,7 @@ export default function NAPSDemo() {
                         e.stopPropagation();
                         setExpandedDataModal('products');
                       }}
-                      className="mt-2 w-full text-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 py-1 rounded hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                      className="mt-2 w-full text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
                     >
                       Visualize All {chartData.productsData.length} Items
                     </button>
@@ -1134,7 +1609,7 @@ export default function NAPSDemo() {
           onClick={() => setCurrentView('landing')}
           className="mb-4 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors flex items-center gap-2"
         >
-          ← Back to Dashboard
+          ? Back to Dashboard
         </button>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700 transition-colors duration-300">
@@ -1148,13 +1623,13 @@ export default function NAPSDemo() {
                 onClick={() => downloadChartAsImage(chartRefs.employment, 'employment-distribution')}
                 className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📥</span> PNG Export
+                <span>??</span> PNG Export
               </button>
               <button
                 onClick={() => downloadChartAsPDF(chartRefs.employment, 'employment-distribution')}
                 className="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📄</span> PDF Export
+                <span>??</span> PDF Export
               </button>
             </div>
           </div>
@@ -1185,7 +1660,7 @@ export default function NAPSDemo() {
               )}
             </div>
 
-            <div className="bg-gradient-to-br from-emerald-50 to-blue-50 dark:from-gray-700 dark:to-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
+            <div className="bg-gradient-to-br from-emerald-50 to-emerald-50 dark:from-gray-700 dark:to-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
               <h2 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">Summary</h2>
               <div className="space-y-3">
                 {chartData.employmentData && chartData.employmentData.map((item: any, i: number) => (
@@ -1210,9 +1685,9 @@ export default function NAPSDemo() {
       <div className="max-w-6xl mx-auto">
         <button
           onClick={() => setCurrentView('landing')}
-          className="mb-4 text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors flex items-center gap-2"
+          className="mb-4 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors flex items-center gap-2"
         >
-          ← Back to Dashboard
+          ? Back to Dashboard
         </button>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700 transition-colors duration-300">
@@ -1224,15 +1699,15 @@ export default function NAPSDemo() {
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={() => downloadChartAsImage(chartRefs.products, 'product-distribution')}
-                className="px-6 py-3 bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
+                className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📥</span> PNG Export
+                <span>??</span> PNG Export
               </button>
               <button
                 onClick={() => downloadChartAsPDF(chartRefs.products, 'product-distribution')}
-                className="px-6 py-3 bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
+                className="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📄</span> PDF Export
+                <span>??</span> PDF Export
               </button>
             </div>
           </div>
@@ -1263,7 +1738,7 @@ export default function NAPSDemo() {
               )}
             </div>
 
-            <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-gray-700 dark:to-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700 overflow-y-auto max-h-96">
+            <div className="bg-gradient-to-br from-emerald-50 to-cyan-50 dark:from-gray-700 dark:to-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700 overflow-y-auto max-h-96">
               <h2 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white sticky top-0 bg-white dark:bg-gray-800 pb-2">Summary</h2>
               <div className="space-y-3">
                 {chartData.productsData && chartData.productsData.map((item: any, i: number) => (
@@ -1290,7 +1765,7 @@ export default function NAPSDemo() {
           onClick={() => setCurrentView('landing')}
           className="mb-4 text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors flex items-center gap-2"
         >
-          ← Back to Dashboard
+          ? Back to Dashboard
         </button>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700 transition-colors duration-300">
@@ -1304,13 +1779,13 @@ export default function NAPSDemo() {
                 onClick={() => downloadChartAsImage(chartRefs.skills, 'skills-distribution')}
                 className="px-6 py-3 bg-cyan-500 hover:bg-cyan-600 active:bg-cyan-700 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📥</span> PNG Export
+                <span>??</span> PNG Export
               </button>
               <button
                 onClick={() => downloadChartAsPDF(chartRefs.skills, 'skills-distribution')}
                 className="px-6 py-3 bg-cyan-700 hover:bg-cyan-800 active:bg-cyan-900 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📄</span> PDF Export
+                <span>??</span> PDF Export
               </button>
             </div>
           </div>
@@ -1368,7 +1843,7 @@ export default function NAPSDemo() {
           onClick={() => setCurrentView('landing')}
           className="mb-4 text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 transition-colors flex items-center gap-2"
         >
-          ← Back to Dashboard
+          ? Back to Dashboard
         </button>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700 transition-colors duration-300">
@@ -1382,13 +1857,13 @@ export default function NAPSDemo() {
                 onClick={() => downloadChartAsImage(chartRefs.funding, 'funding-support')}
                 className="px-6 py-3 bg-purple-500 hover:bg-purple-600 active:bg-purple-700 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📥</span> PNG Export
+                <span>??</span> PNG Export
               </button>
               <button
                 onClick={() => downloadChartAsPDF(chartRefs.funding, 'funding-support')}
                 className="px-6 py-3 bg-purple-700 hover:bg-purple-800 active:bg-purple-900 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg transform hover:scale-105"
               >
-                <span>📄</span> PDF Export
+                <span>??</span> PDF Export
               </button>
             </div>
           </div>
@@ -1458,9 +1933,9 @@ export default function NAPSDemo() {
     } else if (expandedDataModal === 'products') {
       data = chartData.productsData;
       title = 'Product Distribution - All Data';
-      bgColor = 'from-blue-500 to-blue-600';
-      borderColor = 'border-blue-200 dark:border-blue-700';
-      textColor = 'text-blue-600 dark:text-blue-400';
+      bgColor = 'from-emerald-500 to-emerald-600';
+      borderColor = 'border-emerald-200 dark:border-emerald-700';
+      textColor = 'text-emerald-600 dark:text-emerald-400';
     } else if (expandedDataModal === 'skills') {
       data = chartData.skillsData;
       title = 'Skills Distribution - All Data';
@@ -1484,7 +1959,7 @@ export default function NAPSDemo() {
               onClick={() => setExpandedDataModal(null)}
               className="text-white hover:bg-white/20 p-1 rounded transition-colors"
             >
-              ✕
+              �
             </button>
           </div>
 
@@ -1521,18 +1996,30 @@ export default function NAPSDemo() {
 
   return (
     <NapsLayout>
-      <Head title="NAPS Survey" />
+      <Head title={isPublic ? 'NAPS Public Dashboard' : 'NAPS Survey'} />
       <div className="w-full">
-        {currentView === 'landing' && <LandingPage />}
-        {currentView === 'register' && <RegistrationPage />}
-        {currentView === 'survey' && <SurveyPage />}
-        {currentView === 'complete' && <CompletePage />}
-        {currentView === 'analytics-employment' && <EmploymentAnalytics />}
-        {currentView === 'analytics-products' && <ProductsAnalytics />}
-        {currentView === 'analytics-skills' && <SkillsAnalytics />}
-        {currentView === 'analytics-funding' && <FundingAnalytics />}
+        {isPublic ? (
+          <>
+            {currentView === 'public' && <PublicDashboard />}
+            {currentView === 'register' && <RegistrationPage />}
+            {currentView === 'survey' && <SurveyPage />}
+            {currentView === 'complete' && <CompletePage />}
+          </>
+        ) : (
+          <>
+            {currentView === 'landing' && <LandingPage />}
+            {currentView === 'register' && <RegistrationPage />}
+            {currentView === 'survey' && <SurveyPage />}
+            {currentView === 'complete' && <CompletePage />}
+            {currentView === 'analytics-employment' && <EmploymentAnalytics />}
+            {currentView === 'analytics-products' && <ProductsAnalytics />}
+            {currentView === 'analytics-skills' && <SkillsAnalytics />}
+            {currentView === 'analytics-funding' && <FundingAnalytics />}
+          </>
+        )}
         <AllDataModal />
       </div>
     </NapsLayout>
   );
 }
+

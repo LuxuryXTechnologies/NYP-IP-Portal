@@ -105,9 +105,9 @@ export default function LgaProductsLinkage() {
             {/* State Stats Overview (when state selected) */}
             {selectedStateData && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
-                        <p className="text-blue-600 dark:text-blue-400 text-xs font-medium">LGAs in {selectedState}</p>
-                        <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{selectedStateData.lgaCount}</p>
+                    <div className="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                        <p className="text-emerald-600 dark:text-emerald-400 text-xs font-medium">LGAs in {selectedState}</p>
+                        <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{selectedStateData.lgaCount}</p>
                     </div>
                     <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border border-green-200 dark:border-green-800">
                         <p className="text-green-600 dark:text-green-400 text-xs font-medium">Total Respondents</p>
@@ -156,32 +156,32 @@ export default function LgaProductsLinkage() {
 
             {/* States Grid (Main View) */}
             {!selectedState && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 lg:grid-cols-8 gap-3">
                     {statesData.map((state) => (
                         <button
                             key={state.name}
                             onClick={() => setSelectedState(state.name)}
-                            className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:border-emerald-500 dark:hover:border-emerald-500 transition-all cursor-pointer group"
+                            className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-3 border border-gray-200 dark:border-gray-700 hover:shadow-md hover:border-emerald-500 dark:hover:border-emerald-500 transition-all cursor-pointer group"
                         >
-                            <h3 className="text-sm font-bold text-gray-800 dark:text-gray-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-2 line-clamp-2">
+                            <h3 className="text-[0.8rem] font-semibold text-gray-800 dark:text-gray-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-2 line-clamp-2">
                                 {state.name}
                             </h3>
-                            <div className="space-y-1 text-xs">
+                            <div className="space-y-1 text-[11px] leading-5">
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">LGAs:</span>
                                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">{state.lgaCount}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">Wards:</span>
-                                    <span className="font-semibold text-blue-600 dark:text-blue-400">{state.totalWards}</span>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{state.totalWards}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">Respondents:</span>
                                     <span className="font-semibold text-purple-600 dark:text-purple-400">{state.totalRespondents}</span>
                                 </div>
                             </div>
-                            <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-                                <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium group-hover:font-bold transition-all">
+                            <div className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+                                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium group-hover:font-semibold transition-all">
                                     Click to explore →
                                 </p>
                             </div>

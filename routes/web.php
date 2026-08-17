@@ -3,17 +3,18 @@
 use App\Enum\RolesEnum;
 use App\Http\Controllers\AdminTrainingController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\NapsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\FundingController;
 use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\CourseController;
+use App\Http\Controllers\NapsApiController;
 use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\PublicPageController;
 use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -39,6 +40,14 @@ Route::get('/program', [PublicPageController::class, 'program'])->name('program'
 Route::get('/partners', [PublicPageController::class, 'partners'])->name('partners');
 Route::get('/funding', [PublicPageController::class, 'funding'])->name('funding');
 Route::get('/owop-mandate', [PublicPageController::class, 'owopMandate'])->name('owop-mandate');
+// Public survey/dashboard route: render the multi-step NAPS application index
+// and default to the registration view so the "Take The Poll" CTA opens the full form.
+Route::get('/survey', function () {
+    return Inertia::render('Naps/Application/Index', [
+        'public' => true,
+        'initialView' => 'register',
+    ]);
+})->name('survey-public');
 Route::get('/ecosystem', [PublicPageController::class, 'ecosystem'])->name('ecosystem');
 Route::get('/impact', [PublicPageController::class, 'impact'])->name('impact');
 
@@ -88,14 +97,16 @@ Route::middleware(['auth'])->group(function () {
 
     // Funding routes
     Route::prefix('funding')->name('funding.')->group(function () {
-        Route::get('/', [FundingController::class, 'index'])->name('index');
+        // Internal funding data endpoint - moved off the public '/funding' path
+        Route::get('/data', [FundingController::class, 'index'])->name('index');
         Route::post('/apply', [FundingController::class, 'apply'])->name('apply');
         Route::get('/types', [FundingController::class, 'fundTypes'])->name('types');
     });
 
     // Community routes
     Route::prefix('community')->name('community.')->group(function () {
-        Route::get('/', [CommunityController::class, 'index'])->name('index');
+        // Internal community data endpoint - moved off the public '/community' path
+        Route::get('/data', [CommunityController::class, 'index'])->name('index');
         Route::post('/join/{community}', [CommunityController::class, 'join'])->name('join');
         Route::post('/mentorship/request', [CommunityController::class, 'requestMentorship'])->name('mentorship.request');
     });
@@ -150,8 +161,6 @@ Route::middleware(['auth', 'role:super_admin|admin'])->group(function () {
     Route::post('users/export', [UserController::class, 'export'])->name('users.export');
 });
 
-Route::get('/naps', [NapsController::class, 'dashboard'])->middleware('auth')->name('naps.index');
-
 });
 
 // Location API routes (Public - no authentication required)
@@ -162,7 +171,7 @@ Route::prefix('api')->group(function () {
 
 // Debug route for cache clearing (remove after use)
 Route::get('/debug/clear-cache', function () {
-    if (auth()->check() && auth()->user()->hasRole('super_admin|admin')) {
+    if (Auth::check() && Auth::user()?->hasRole('super_admin|admin')) {
         \Illuminate\Support\Facades\Artisan::call('route:clear');
         \Illuminate\Support\Facades\Artisan::call('cache:clear');
         return 'Routes and caches cleared successfully';

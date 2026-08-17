@@ -30,7 +30,4 @@ Route::prefix('api')->group(function () {
     });
 });
 
-Route::middleware(['auth'])->group(function () {
-    Route::get('/naps', [NapsApiController::class, 'dashboard'])->name('naps.dashboard');
-    Route::get('/naps/dashboard', [NapsApiController::class, 'dashboard'])->name('naps.index');
-});
+
